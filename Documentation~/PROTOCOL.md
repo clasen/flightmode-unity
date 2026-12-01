@@ -14,8 +14,9 @@ closed: an unknown field is a validation error.
 2. **Download.** The SDK fetches every file of the flight with
    `GET /v1/files/:sha256`. It checks each hash and activates the new flight only
    when all files are on disk. Until then the previous flight stays active.
-3. **Offline.** The SDK rotates the flight's creatives and counts metrics locally,
-   per day, placement, creative, variant and fallback reason.
+3. **Offline.** The SDK rotates the creatives each placement schedules for the
+   current moment and counts metrics locally, per day, placement, creative,
+   variant and fallback reason.
 4. **Reconnect.** The SDK seals the counters into an HMAC-signed batch with the
    next `seq` and uploads every unacknowledged batch on the next sync.
 
@@ -106,7 +107,11 @@ another app, `400` for an invalid body.
       "capPerSession": 0,
       "capPerDay": 0,
       "cooldownMs": 240000,
-      "creatives": [{ "creativeId": "cr_…", "weight": 1 }]
+      "schedule": [
+        { "startsAt": 1788220800000, "creatives": [{ "creativeId": "cr_house", "weight": 1 }] },
+        { "startsAt": 1790564400000, "creatives": [{ "creativeId": "cr_…", "weight": 1 }] },
+        { "startsAt": 1791169200000, "creatives": [{ "creativeId": "cr_house", "weight": 1 }] }
+      ]
     }
   ],
   "creatives": [
@@ -135,6 +140,15 @@ another app, `400` for an invalid body.
   `issuedAt`. The SDK's `FlightClock` takes the later of the wall clock, the
   latest wall time it has seen and the accumulated play time since receipt, so
   turning the device clock back does not extend a flight.
+- `schedule` lists, oldest first, what a placement rotates and from when. Each
+  period runs from its `startsAt` until the next one starts, and the last one
+  has no end. A flight carries every paid campaign that has not ended, also the
+  ones whose dates are still ahead, so a device downloads an ad before its
+  campaign starts and switches to it offline. The SDK rotates the latest period
+  whose `startsAt` is not after the same clock that measures validity, and
+  plays nothing on that placement when the clock is before the first period. A
+  period with no creatives plays nothing. `creatives` at the top level holds
+  every creative any period names.
 - `capPerSession` and `capPerDay` cap impressions per placement; `0` means no
   cap. `cooldownMs` is the play time an interstitial placement waits after one
   of its interstitials closes before it plays another; `0` means none, and

@@ -25,10 +25,15 @@ namespace FlightmodeSdk
             if (nowWallMs > MaxSeenWallMs) MaxSeenWallMs = nowWallMs;
         }
 
+        // The latest wall time the device has shown, so turning the clock back does not go back in a schedule.
+        public long Latest(long nowWallMs)
+        {
+            return Math.Max(nowWallMs, MaxSeenWallMs);
+        }
+
         public bool IsExpired(long validityMs, long nowWallMs)
         {
-            var latest = Math.Max(nowWallMs, MaxSeenWallMs);
-            return latest - ReceivedWallMs >= validityMs || ElapsedMs >= validityMs;
+            return Latest(nowWallMs) - ReceivedWallMs >= validityMs || ElapsedMs >= validityMs;
         }
 
         public Dictionary<string, object> ToJson()

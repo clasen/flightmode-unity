@@ -410,8 +410,14 @@ namespace FlightmodeSdk
         {
             var placement = _flight?.Placement(placementId);
             if (placement == null || !UnderCaps(placement)) return false;
-            foreach (var entry in placement.Creatives) if (_readyCreatives.Contains(entry.CreativeId)) return true;
+            foreach (var entry in Rotating(placement)) if (_readyCreatives.Contains(entry.CreativeId)) return true;
             return false;
+        }
+
+        // What a placement rotates now. Empty when the device clock is behind the whole schedule.
+        List<WeightedCreative> Rotating(FlightPlacement placement)
+        {
+            return placement.CreativesAt(_clock.Latest(_wallClock())) ?? new List<WeightedCreative>();
         }
 
         // Picks the next creative for a placement, or null when nothing can play
@@ -420,7 +426,7 @@ namespace FlightmodeSdk
         {
             var placement = _flight?.Placement(placementId);
             if (placement == null || !UnderCaps(placement)) return null;
-            var creativeId = _rotator.Next(placement, id => _readyCreatives.Contains(id));
+            var creativeId = _rotator.Next(placement.PlacementId, Rotating(placement), id => _readyCreatives.Contains(id));
             if (creativeId == null) return null;
             var variant = _flight.Creative(creativeId);
             return new AdSession

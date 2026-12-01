@@ -67,6 +67,25 @@ namespace FlightmodeSdk
         public int CapPerSession;
         public int CapPerDay;
         public long CooldownMs;
+        public List<FlightPeriod> Schedule;
+
+        // What the placement rotates at that moment: the creatives of the latest period that started.
+        public List<WeightedCreative> CreativesAt(long nowMs)
+        {
+            List<WeightedCreative> creatives = null;
+            foreach (var period in Schedule)
+            {
+                if (period.StartsAt > nowMs) break;
+                creatives = period.Creatives;
+            }
+            return creatives;
+        }
+    }
+
+    // What a placement rotates from StartsAt until the next period starts.
+    public sealed class FlightPeriod
+    {
+        public long StartsAt;
         public List<WeightedCreative> Creatives;
     }
 
@@ -126,12 +145,22 @@ namespace FlightmodeSdk
                     CapPerSession = (int)Read.Long(item, "capPerSession"),
                     CapPerDay = (int)Read.Long(item, "capPerDay"),
                     CooldownMs = Read.Long(item, "cooldownMs"),
-                    Creatives = new List<WeightedCreative>()
+                    Schedule = new List<FlightPeriod>()
                 };
-                foreach (var entry in Read.Arr(item, "creatives"))
+                foreach (var slot in Read.Arr(item, "schedule"))
                 {
-                    placement.Creatives.Add(new WeightedCreative { CreativeId = Read.Str(entry, "creativeId"), Weight = (int)Read.Long(entry, "weight") });
+                    var period = new FlightPeriod { StartsAt = Read.Long(slot, "startsAt"), Creatives = new List<WeightedCreative>() };
+                    if (placement.Schedule.Count > 0 && period.StartsAt <= placement.Schedule[placement.Schedule.Count - 1].StartsAt)
+                    {
+                        throw new FormatException("placement schedule is not in order");
+                    }
+                    foreach (var entry in Read.Arr(slot, "creatives"))
+                    {
+                        period.Creatives.Add(new WeightedCreative { CreativeId = Read.Str(entry, "creativeId"), Weight = (int)Read.Long(entry, "weight") });
+                    }
+                    placement.Schedule.Add(period);
                 }
+                if (placement.Schedule.Count == 0) throw new FormatException("placement has no schedule");
                 flight.Placements.Add(placement);
             }
             foreach (var item in Read.Arr(node, "creatives"))

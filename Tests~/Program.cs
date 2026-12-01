@@ -44,6 +44,7 @@ namespace FlightmodeSdk.Tests
             Run("batch HMAC matches the JavaScript signer", BatchHmac);
             Run("flight clock resists clock rollback", ClockRollback);
             Run("rotator follows weights and interleaves", RotatorWeights);
+            Run("a placement rotates the period its schedule is in", ScheduledPeriods);
             Run("ledger aggregates and seals consecutive signed batches", LedgerSeal);
             Run("engine works offline from scratch and persists the ledger", EngineOffline);
             Run("device locales normalize to the protocol form", LocaleNormalize);
@@ -202,16 +203,36 @@ namespace FlightmodeSdk.Tests
 
         static void RotatorWeights()
         {
+            var creatives = new List<WeightedCreative> { new WeightedCreative { CreativeId = "a", Weight = 2 }, new WeightedCreative { CreativeId = "b", Weight = 1 } };
+            var rotator = new Rotator();
+            var picks = Enumerable.Range(0, 30).Select(_ => rotator.Next("pl", creatives, id => true)).ToList();
+            Assert(picks.Count(id => id == "a") == 20 && picks.Count(id => id == "b") == 10, "2:1 split");
+            Assert(string.Concat(picks.Take(6)) == "abaaba", "interleaved: " + string.Concat(picks.Take(6)));
+            Assert(rotator.Next("pl", creatives, id => id == "b") == "b", "skips unplayable creatives");
+        }
+
+        static void ScheduledPeriods()
+        {
+            var house = new List<WeightedCreative> { new WeightedCreative { CreativeId = "house", Weight = 1 } };
+            var paid = new List<WeightedCreative> { new WeightedCreative { CreativeId = "paid", Weight = 1 } };
             var placement = new FlightPlacement
             {
                 PlacementId = "pl",
-                Creatives = new List<WeightedCreative> { new WeightedCreative { CreativeId = "a", Weight = 2 }, new WeightedCreative { CreativeId = "b", Weight = 1 } }
+                Schedule = new List<FlightPeriod>
+                {
+                    new FlightPeriod { StartsAt = 100, Creatives = house },
+                    new FlightPeriod { StartsAt = 200, Creatives = paid },
+                    new FlightPeriod { StartsAt = 300, Creatives = house }
+                }
             };
-            var rotator = new Rotator();
-            var picks = Enumerable.Range(0, 30).Select(_ => rotator.Next(placement, id => true)).ToList();
-            Assert(picks.Count(id => id == "a") == 20 && picks.Count(id => id == "b") == 10, "2:1 split");
-            Assert(string.Concat(picks.Take(6)) == "abaaba", "interleaved: " + string.Concat(picks.Take(6)));
-            Assert(rotator.Next(placement, id => id == "b") == "b", "skips unplayable creatives");
+            Assert(placement.CreativesAt(99) == null, "nothing before the schedule starts");
+            Assert(placement.CreativesAt(199) == house, "the first period runs until the next one starts");
+            Assert(placement.CreativesAt(200) == paid, "a period starts at its startsAt");
+            Assert(placement.CreativesAt(1000) == house, "the last period has no end");
+            var clock = new FlightClock();
+            clock.Start(150);
+            clock.Advance(250, 100);
+            Assert(placement.CreativesAt(clock.Latest(150)) == paid, "turning the clock back does not go back in the schedule");
         }
 
         static void LedgerSeal()
