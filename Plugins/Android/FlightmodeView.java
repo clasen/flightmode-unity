@@ -67,6 +67,11 @@ public final class FlightmodeView {
     static final int GAP_DP = 4;
     static final int CONNECT_SP = 20;
     static final int CONNECT_MIN_SP = 8;
+    // The interstitial covers the whole screen: the status and navigation bars stay hidden while it
+    // has the focus, and a swipe from the edge shows them for a moment without moving the layout.
+    static final int IMMERSIVE = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
     static final Map<String, String> TYPES = new HashMap<>();
     static final Map<String, Ad> ADS = new HashMap<>();
     static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -85,14 +90,14 @@ public final class FlightmodeView {
     }
 
     public static void show(final String slot, final String root, final String entryPath, final String entryHtml, final int durationMs,
-                            final int closeAfterMs, final int progressSteps, final int readyTimeoutMs, final boolean bannerTop,
+                            final int closeAfterMs, final int progressSteps, final int backdrop, final int readyTimeoutMs, final boolean bannerTop,
                             final int bannerWidthDp, final int bannerHeightDp, final String callbackObject) {
         MAIN.post(() -> {
             Ad previous = ADS.get(slot);
             if (previous != null) previous.finish(false, false);
             Ad ad = new Ad(UnityPlayer.currentActivity, slot, root, entryPath, entryHtml, durationMs, closeAfterMs, callbackObject);
             ADS.put(slot, ad);
-            ad.present(progressSteps, readyTimeoutMs, bannerTop, bannerWidthDp, bannerHeightDp);
+            ad.present(progressSteps, backdrop, readyTimeoutMs, bannerTop, bannerWidthDp, bannerHeightDp);
         });
     }
 
@@ -186,17 +191,17 @@ public final class FlightmodeView {
         // animated layers at the wrong scale. The banner's window leaves the focus and the taps around
         // it to the game.
         @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
-        void present(int steps, int readyTimeoutMs, boolean bannerTop, int bannerWidthDp, int bannerHeightDp) {
+        void present(int steps, int backdrop, int readyTimeoutMs, boolean bannerTop, int bannerWidthDp, int bannerHeightDp) {
             container = new FrameLayout(activity);
             container.setClickable(true);
-            container.setSystemUiVisibility(activity.getWindow().getDecorView().getSystemUiVisibility());
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(WindowManager.LayoutParams.TYPE_APPLICATION,
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             }
             if (interstitial()) {
-                container.setBackgroundColor(Color.BLACK);
+                container.setSystemUiVisibility(IMMERSIVE);
+                container.setBackgroundColor(0xFF000000 | backdrop);
                 params.width = ViewGroup.LayoutParams.MATCH_PARENT;
                 params.height = ViewGroup.LayoutParams.MATCH_PARENT;
                 container.setOnApplyWindowInsetsListener((view, insets) -> {
@@ -204,6 +209,7 @@ public final class FlightmodeView {
                     return insets;
                 });
             } else {
+                container.setSystemUiVisibility(activity.getWindow().getDecorView().getSystemUiVisibility());
                 params.width = dp(activity, bannerWidthDp);
                 params.height = dp(activity, bannerHeightDp);
                 params.gravity = Gravity.CENTER_HORIZONTAL | (bannerTop ? Gravity.TOP : Gravity.BOTTOM);

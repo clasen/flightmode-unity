@@ -14,7 +14,7 @@ namespace FlightmodeSdk
     {
 #if UNITY_IOS && !UNITY_EDITOR
         const string Post = "function(m){window.webkit.messageHandlers.fm.postMessage(m)}";
-        [DllImport("__Internal")] static extern void FMShow(string slot, string root, string entryPath, string entryHtml, int durationMs, int closeAfterMs, int progressSteps, int readyTimeoutMs, [MarshalAs(UnmanagedType.I1)] bool bannerTop, int bannerWidthDp, int bannerHeightDp, string callbackObject);
+        [DllImport("__Internal")] static extern void FMShow(string slot, string root, string entryPath, string entryHtml, int durationMs, int closeAfterMs, int progressSteps, int backdrop, int readyTimeoutMs, [MarshalAs(UnmanagedType.I1)] bool bannerTop, int bannerWidthDp, int bannerHeightDp, string callbackObject);
         [DllImport("__Internal")] static extern void FMHide(string slot);
         [DllImport("__Internal")] static extern void FMSetPaused([MarshalAs(UnmanagedType.I1)] bool paused);
         [DllImport("__Internal")] static extern void FMSetConnect(string slot, string message, float alpha);
@@ -24,9 +24,9 @@ namespace FlightmodeSdk
         const string Post = "function(m){__fmNative.post(JSON.stringify(m))}";
         static AndroidJavaClass _view;
         static AndroidJavaClass View => _view ?? (_view = new AndroidJavaClass("ad.flightmode.FlightmodeView"));
-        static void FMShow(string slot, string root, string entryPath, string entryHtml, int durationMs, int closeAfterMs, int progressSteps, int readyTimeoutMs, bool bannerTop, int bannerWidthDp, int bannerHeightDp, string callbackObject)
+        static void FMShow(string slot, string root, string entryPath, string entryHtml, int durationMs, int closeAfterMs, int progressSteps, int backdrop, int readyTimeoutMs, bool bannerTop, int bannerWidthDp, int bannerHeightDp, string callbackObject)
         {
-            View.CallStatic("show", slot, root, entryPath, entryHtml, durationMs, closeAfterMs, progressSteps, readyTimeoutMs, bannerTop, bannerWidthDp, bannerHeightDp, callbackObject);
+            View.CallStatic("show", slot, root, entryPath, entryHtml, durationMs, closeAfterMs, progressSteps, backdrop, readyTimeoutMs, bannerTop, bannerWidthDp, bannerHeightDp, callbackObject);
         }
         static void FMHide(string slot) => View.CallStatic("hide", slot);
         static void FMSetPaused(bool paused) => View.CallStatic("setPaused", paused);
@@ -34,7 +34,7 @@ namespace FlightmodeSdk
         public static string DeviceLocale() => View.CallStatic<string>("locale");
 #else
         const string Post = "function(m){}";
-        static void FMShow(string slot, string root, string entryPath, string entryHtml, int durationMs, int closeAfterMs, int progressSteps, int readyTimeoutMs, bool bannerTop, int bannerWidthDp, int bannerHeightDp, string callbackObject) => throw new PlatformNotSupportedException();
+        static void FMShow(string slot, string root, string entryPath, string entryHtml, int durationMs, int closeAfterMs, int progressSteps, int backdrop, int readyTimeoutMs, bool bannerTop, int bannerWidthDp, int bannerHeightDp, string callbackObject) => throw new PlatformNotSupportedException();
         static void FMHide(string slot) => throw new PlatformNotSupportedException();
         static void FMSetPaused(bool paused) => throw new PlatformNotSupportedException();
         static void FMSetConnect(string slot, string message, float alpha) => throw new PlatformNotSupportedException();
@@ -74,7 +74,7 @@ namespace FlightmodeSdk
             var html = File.ReadAllText(session.EntryPath, Encoding.UTF8);
             var entryHtml = Bridge.Inject(html, Bridge.Script(session.Variant, format, session.DurationMs, Post));
             FMShow(_slot, session.Directory, session.Variant.Entry, entryHtml,
-                layout.Fullscreen ? session.DurationMs : 0, (int)(session.DurationMs * FlightmodePolicy.CloseAfterShare), session.Variant.ProgressSteps,
+                layout.Fullscreen ? session.DurationMs : 0, (int)(session.DurationMs * FlightmodePolicy.CloseAfterShare), session.Variant.ProgressSteps, session.Variant.Backdrop,
                 FlightmodePolicy.ReadyTimeoutMs, layout.Position == BannerPosition.Top, layout.WidthDp, layout.HeightDp, _callbackObject);
         }
 

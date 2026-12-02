@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace FlightmodeSdk
 {
@@ -39,6 +41,8 @@ namespace FlightmodeSdk
         public string Entry;
         public int DurationMs;
         public int ProgressSteps;
+        // 0xRRGGBB painted around an interstitial's safe area.
+        public int Backdrop;
         public Dictionary<string, string> Strings;
         public Dictionary<string, string> Links;
         // Links that wait for the internet; offline, the host shows Strings["connect"] until it returns.
@@ -47,6 +51,7 @@ namespace FlightmodeSdk
         public Dictionary<string, string> Posters;
 
         public const string ConnectString = "connect";
+        public const int DefaultBackdrop = 0x000000;
 
         public string DirectoryName => CreativeId + "-" + Revision + "-" + VariantKey;
     }
@@ -175,6 +180,7 @@ namespace FlightmodeSdk
                     Entry = Read.Str(item, "entry"),
                     DurationMs = (int)Read.Long(item, "durationMs"),
                     ProgressSteps = (int)Read.Long(item, "progressSteps"),
+                    Backdrop = item.Has("backdrop") ? Read.Color(item, "backdrop") : CreativeVariant.DefaultBackdrop,
                     Strings = Read.StringMap(item, "strings"),
                     Links = Read.StringMap(item, "links"),
                     OnlineLinks = new HashSet<string>(),
@@ -223,6 +229,15 @@ namespace FlightmodeSdk
             var value = Node(node, key);
             if (value.Type != JsonNode.Kind.Number || value.NumberValue != Math.Truncate(value.NumberValue)) throw new FormatException(key + " must be an integer");
             return (long)value.NumberValue;
+        }
+
+        static readonly Regex HexColor = new Regex("^#[0-9A-Fa-f]{6}$");
+
+        public static int Color(JsonNode node, string key)
+        {
+            var value = Str(node, key);
+            if (!HexColor.IsMatch(value)) throw new FormatException(key + " must be a #RRGGBB color");
+            return int.Parse(value.Substring(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         }
 
         public static List<JsonNode> Arr(JsonNode node, string key)

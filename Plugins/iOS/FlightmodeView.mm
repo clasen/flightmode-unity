@@ -141,7 +141,7 @@ static WKContentRuleList* FMRuleList;
 
 @implementation FMAd
 
-- (void)presentWithRoot:(NSString*)root entryPath:(NSString*)entryPath entryHtml:(NSString*)entryHtml progressSteps:(int)steps
+- (void)presentWithRoot:(NSString*)root entryPath:(NSString*)entryPath entryHtml:(NSString*)entryHtml progressSteps:(int)steps backdrop:(int)backdrop
          readyTimeoutMs:(int)readyTimeoutMs bannerTop:(BOOL)bannerTop bannerWidth:(int)bannerWidth bannerHeight:(int)bannerHeight {
     UIView* host = UnityGetGLViewController().view;
     BOOL interstitial = self.durationMs > 0;
@@ -162,7 +162,9 @@ static WKContentRuleList* FMRuleList;
 
     self.container = [UIView new];
     self.container.translatesAutoresizingMaskIntoConstraints = NO;
-    self.container.backgroundColor = interstitial ? UIColor.blackColor : UIColor.clearColor;
+    self.container.backgroundColor = interstitial
+        ? [UIColor colorWithRed:((backdrop >> 16) & 0xFF) / 255.0 green:((backdrop >> 8) & 0xFF) / 255.0 blue:(backdrop & 0xFF) / 255.0 alpha:1]
+        : UIColor.clearColor;
     [host addSubview:self.container];
     UILayoutGuide* safe = host.safeAreaLayoutGuide;
     if (interstitial) {
@@ -415,7 +417,7 @@ static NSString* FMString(const char* value) {
 extern "C" {
 
 void FMShow(const char* slot, const char* root, const char* entryPath, const char* entryHtml, int durationMs, int closeAfterMs,
-            int progressSteps, int readyTimeoutMs, bool bannerTop, int bannerWidthDp, int bannerHeightDp, const char* callbackObject) {
+            int progressSteps, int backdrop, int readyTimeoutMs, bool bannerTop, int bannerWidthDp, int bannerHeightDp, const char* callbackObject) {
     if (!FMAds) FMAds = [NSMutableDictionary dictionary];
     FMAd* ad = [FMAd new];
     ad.slot = FMString(slot);
@@ -429,7 +431,7 @@ void FMShow(const char* slot, const char* root, const char* entryPath, const cha
     NSString* html = FMString(entryHtml);
     void (^present)(void) = ^{
         if (FMAds[ad.slot] != ad) return;
-        [ad presentWithRoot:rootPath entryPath:entry entryHtml:html progressSteps:progressSteps readyTimeoutMs:readyTimeoutMs
+        [ad presentWithRoot:rootPath entryPath:entry entryHtml:html progressSteps:progressSteps backdrop:backdrop readyTimeoutMs:readyTimeoutMs
                   bannerTop:bannerTop bannerWidth:bannerWidthDp bannerHeight:bannerHeightDp];
     };
     if (FMRuleList) {

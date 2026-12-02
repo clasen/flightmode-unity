@@ -166,6 +166,13 @@ namespace FlightmodeSdk.Tests
             var withoutConnect = Json.Parse(Encoding.UTF8.GetString(payload));
             withoutConnect["creatives"].ArrayValue[0]["strings"].ObjectValue.Remove("connect");
             Assert(Throws<FormatException>(() => Flight.Parse(withoutConnect)), "online links without the connect string must fail");
+            Assert(flight.Creatives[0].Backdrop == 0x0b1020, "backdrop");
+            var withoutBackdrop = Json.Parse(Encoding.UTF8.GetString(payload));
+            withoutBackdrop["creatives"].ArrayValue[0].ObjectValue.Remove("backdrop");
+            Assert(Flight.Parse(withoutBackdrop).Creatives[0].Backdrop == 0x000000, "the backdrop defaults to black");
+            var badBackdrop = Json.Parse(Encoding.UTF8.GetString(payload));
+            badBackdrop["creatives"].ArrayValue[0].ObjectValue["backdrop"] = JsonNode.Str("green");
+            Assert(Throws<FormatException>(() => Flight.Parse(badBackdrop)), "a backdrop that is not #RRGGBB must fail");
 
             var tampered = Json.Parse(Json.Stringify(envelope));
             var bytes = Convert.FromBase64String(tampered["payload"].StringValue);

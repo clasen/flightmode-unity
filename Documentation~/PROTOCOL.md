@@ -124,6 +124,7 @@ another app, `400` for an invalid body.
       "entry": "index.html",
       "durationMs": 18000,
       "progressSteps": 3,
+      "backdrop": "#0b1020",
       "strings": { "headline": "…", "connect": "…" },
       "links": { "store": "https://…", "whatsapp": "https://wa.me/…" },
       "onlineLinks": ["whatsapp"],
@@ -168,6 +169,9 @@ another app, `400` for an invalid body.
   opens when the game hid it because the network is coming back. If the game
   replaces it with another banner, the SDK keeps it until the link opens or the
   wait ends. The SDK rejects a variant with `onlineLinks` and no `connect` string.
+- `backdrop`, present only when the manifest sets it, is a `#RRGGBB` color. An
+  interstitial keeps the creative inside the screen's safe area, clear of
+  notches, and paints the rest of the screen with it; without it, black.
 - `posters` are frames rendered by the server for each format slot. The SDK
   shows them where no WebView is available, such as the Unity editor.
 

@@ -59,7 +59,8 @@ namespace FlightmodeSdk
             RectTransform frame;
             if (layout.Fullscreen)
             {
-                var backdrop = Overlay.Fill(canvas, "Backdrop", Color.black, Vector2.zero, Vector2.one);
+                var rgb = session.Variant.Backdrop;
+                var backdrop = Overlay.Fill(canvas, "Backdrop", new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255), Vector2.zero, Vector2.one);
                 backdrop.transform.SetAsFirstSibling();
                 frame = (RectTransform)backdrop.transform;
             }
